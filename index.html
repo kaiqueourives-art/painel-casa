@@ -9,6 +9,16 @@
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icone.png">
 <title>Casa</title>
+<script>
+  // Se qualquer coisa quebrar, mostra o motivo na tela (para tirar foto e mandar).
+  window.onerror = function (msg, arquivo, linha) {
+    var el = document.getElementById('erroGeral');
+    if (el) {
+      el.style.display = 'block';
+      el.textContent = 'Erro no painel: ' + msg + ' (linha ' + linha + '). Tire uma foto desta tela.';
+    }
+  };
+</script>
 <!--
   Painel da casa para iPad antigo (iOS 12).
   JavaScript em ES5 de propósito: o Safari do iOS 12 não roda recursos novos.
@@ -120,10 +130,15 @@
   .aviso.visivel { opacity: 1; }
   .aviso.erro { background: #4a2326; }
 
-  /* Ajustes */
-  .ajustes { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.65); overflow-y: scroll; -webkit-overflow-scrolling: touch; z-index: 10; }
-  .ajustes.aberto { display: block; }
-  .folha { max-width: 640px; margin: 40px auto 60px; background: #171a20; border-radius: 22px; padding: 24px 26px 10px; }
+  /* Erro geral (aparece só se algo quebrar) */
+  .erro-geral { display: none; background: #4a2326; color: #ffd9d6; border-radius: 14px; padding: 14px 18px; margin-bottom: 18px; font-size: 16px; line-height: 1.4; -webkit-user-select: text; user-select: text; }
+
+  /* Ajustes: página normal (sem camada fixa), porque o teclado do iOS 12 desalinha os toques em camadas fixas */
+  .ajustes { display: none; }
+  body.em-ajustes .ajustes { display: block; }
+  body.em-ajustes .topo, body.em-ajustes #painel, body.em-ajustes #vazio, body.em-ajustes .dica-tela { display: none !important; }
+  .folha { max-width: 640px; margin: 0 auto 40px; background: #171a20; border-radius: 22px; padding: 24px 26px 10px; }
+  .versao { font-size: 13px; color: var(--suave); padding: 4px 0 14px; }
   .folha-topo { position: relative; margin-bottom: 8px; }
   .folha-topo h1 { font-size: 28px; font-weight: 700; }
   .folha-topo button { position: absolute; top: -2px; right: 0; }
@@ -163,6 +178,8 @@
 </head>
 <body>
 
+<div class="erro-geral" id="erroGeral"></div>
+
 <div class="dica-tela" id="dicaTela">
   <b>Para usar em tela cheia:</b> toque em Compartilhar (o quadrado com a seta) e escolha
   <b>Adicionar à Tela de Início</b>. Depois abra o painel pelo ícone novo e faça os ajustes por lá.
@@ -200,11 +217,13 @@
     <section class="bloco">
       <h3>Voice Monkey</h3>
       <p class="dica">Cole a chave (token) que aparece em <b>API Tokens</b> no site do Voice Monkey. Os botões aparecem com os nomes que você deu por lá. Para testar sem chave, escreva <b>demo</b>.</p>
-      <input id="campoToken" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Cole a chave aqui">
-      <div class="acoes">
-        <button type="button" class="primario" id="salvarToken">Salvar e buscar botões</button>
-        <button type="button" class="secundario" id="atualizarBotoes">Atualizar botões</button>
-      </div>
+      <form id="formToken" action="#" autocomplete="off">
+        <input id="campoToken" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Cole a chave aqui">
+        <div class="acoes">
+          <button type="submit" class="primario" id="salvarToken">Salvar e buscar botões</button>
+          <button type="button" class="secundario" id="atualizarBotoes">Atualizar botões</button>
+        </div>
+      </form>
       <p class="status" id="statusToken"></p>
       <p class="dica" id="uso"></p>
     </section>
@@ -212,23 +231,29 @@
     <section class="bloco">
       <h3>Clima</h3>
       <p class="dica">Cidade para mostrar a temperatura no topo.</p>
-      <input id="campoCidade" type="text" autocomplete="off" placeholder="Nome da cidade">
-      <div class="acoes"><button type="button" class="secundario" id="salvarCidade">Buscar cidade</button></div>
+      <form id="formCidade" action="#" autocomplete="off">
+        <input id="campoCidade" type="text" autocomplete="off" placeholder="Nome da cidade">
+        <div class="acoes"><button type="submit" class="secundario" id="salvarCidade">Buscar cidade</button></div>
+      </form>
       <p class="status" id="statusCidade"></p>
     </section>
 
     <section class="bloco">
       <h3>Outros botões (por link)</h3>
       <p class="dica">Opcional. Para botões que funcionam abrindo um link, como os do Virtual Smart Home. O nome decide o ícone: use palavras como luz, ar, tomada, liga, desliga.</p>
-      <input id="campoLinkNome" type="text" autocomplete="off" placeholder="Nome do botão (ex.: Luz varanda liga)">
-      <input id="campoLinkUrl" type="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Cole o link aqui">
-      <div class="acoes"><button type="button" class="secundario" id="adicionarLink">Adicionar botão</button></div>
+      <form id="formLink" action="#" autocomplete="off">
+        <input id="campoLinkNome" type="text" autocomplete="off" placeholder="Nome do botão (ex.: Luz varanda liga)">
+        <input id="campoLinkUrl" type="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Cole o link aqui">
+        <div class="acoes"><button type="submit" class="secundario" id="adicionarLink">Adicionar botão</button></div>
+      </form>
       <p class="status" id="statusLink"></p>
       <ul class="lista" id="listaLinks"></ul>
     </section>
 
     <section class="bloco">
       <div class="acoes"><button type="button" class="secundario" id="recarregar">Recarregar o painel</button></div>
+      <p class="status erro" id="statusArmazenamento"></p>
+      <p class="versao">Versão 2 · 14/12/2026</p>
     </section>
   </div>
 </div>
@@ -262,15 +287,32 @@
 
   /* ---------- Utilidades ---------- */
   function $(id) { return document.getElementById(id); }
+  // Guarda no iPad (localStorage). Se o iPad recusar, guarda pelo menos enquanto o painel estiver aberto.
+  var memoria = {};
+  var guardaOk = true;
   function ler(nome, padrao) {
-    try {
-      var v = window.localStorage.getItem(PREFIXO + nome);
-      return v === null ? padrao : JSON.parse(v);
-    } catch (e) { return padrao; }
+    var v = null;
+    if (memoria.hasOwnProperty(nome)) { v = memoria[nome]; }
+    else {
+      try { v = window.localStorage.getItem(PREFIXO + nome); } catch (e) { v = null; }
+    }
+    if (v === null || v === undefined) { return padrao; }
+    try { return JSON.parse(v); } catch (e) { return padrao; }
   }
   function gravar(nome, valor) {
-    try { window.localStorage.setItem(PREFIXO + nome, JSON.stringify(valor)); } catch (e) {}
+    var s = JSON.stringify(valor);
+    memoria[nome] = s;
+    try { window.localStorage.setItem(PREFIXO + nome, s); } catch (e) { guardaOk = false; }
   }
+  function testarGuarda() {
+    try {
+      window.localStorage.setItem(PREFIXO + 'teste', '1');
+      var ok = window.localStorage.getItem(PREFIXO + 'teste') === '1';
+      window.localStorage.removeItem(PREFIXO + 'teste');
+      return ok;
+    } catch (e) { return false; }
+  }
+  function ehDemo(t) { return String(t || '').toLowerCase() === 'demo'; }
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -523,7 +565,7 @@
     }
     if (it.origem === 'vm') {
       var token = ler('token', '');
-      if (token === 'demo') { setTimeout(function () { fim(true); }, 600); return; }
+      if (ehDemo(token)) { setTimeout(function () { fim(true); }, 600); return; }
       var url = API + '/trigger?token=' + encodeURIComponent(token) + '&device=' + encodeURIComponent(it.id);
       pedir(url, function (st, j, txt) {
         if (st === 200 && !(j && j.success === false)) { contarUso(); fim(true); return; }
@@ -538,7 +580,7 @@
   function buscarBotoes(cb) {
     var token = ler('token', '');
     if (!token) { if (cb) { cb(false, 'Cole a chave primeiro.'); } return; }
-    if (token === 'demo') {
+    if (ehDemo(token)) {
       gravar('dispositivos', DEMO);
       gravar('atualizadoEm', agora());
       montarBotoes();
@@ -568,7 +610,7 @@
   /* ---------- Ajustes ---------- */
   function mostrarUso() {
     var token = ler('token', '');
-    $('uso').textContent = token && token !== 'demo'
+    $('uso').textContent = token && !ehDemo(token)
       ? 'Toques enviados este mês por este iPad: ' + usoDoMes() + '. O plano grátis do Voice Monkey permite 200 por mês.'
       : '';
   }
@@ -602,34 +644,52 @@
     status('statusLink', '');
     mostrarUso();
     montarListaLinks();
-    $('ajustes').className = 'ajustes aberto';
+    status('statusArmazenamento', guardaOk && testarGuarda() ? '' :
+      'Atenção: este iPad não está guardando os ajustes (o Safari pode estar em navegação privada). O painel funciona agora, mas vai pedir tudo de novo quando for fechado.', 'erro');
+    document.body.classList.add('em-ajustes');
+    window.scrollTo(0, 0);
   }
   function fecharAjustes() {
     if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
-    $('ajustes').className = 'ajustes';
+    document.body.classList.remove('em-ajustes');
+    window.scrollTo(0, 0);
   }
+  function semEnviar(e) { if (e && e.preventDefault) { e.preventDefault(); } }
 
   function ligarEventos() {
     $('abrirAjustes').innerHTML = ICONES.ajustes;
     $('abrirAjustes').addEventListener('click', abrirAjustes);
     $('abrirAjustes2').addEventListener('click', abrirAjustes);
     $('fecharAjustes').addEventListener('click', fecharAjustes);
-    $('ajustes').addEventListener('click', function (e) { if (e.target === $('ajustes')) { fecharAjustes(); } });
 
-    $('salvarToken').addEventListener('click', function () {
+    // Formulários: o botão e a tecla "Ir" do teclado fazem a mesma coisa.
+    $('formToken').addEventListener('submit', function (e) {
+      semEnviar(e);
+      if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
       var token = $('campoToken').value.replace(/\s+/g, '');
       if (!token) { status('statusToken', 'Cole a chave primeiro.', 'erro'); return; }
+      if (ehDemo(token)) { token = 'demo'; $('campoToken').value = 'demo'; }
       gravar('token', token);
       status('statusToken', 'Buscando os botões…');
-      buscarBotoes(function (ok, msg) { status('statusToken', msg, ok ? 'ok' : 'erro'); mostrarUso(); });
+      buscarBotoes(function (ok, msg) {
+        status('statusToken', msg, ok ? 'ok' : 'erro');
+        mostrarUso();
+        // Deu certo e tem botão: volta sozinho para o painel.
+        if (ok && todosOsBotoes().length) { setTimeout(fecharAjustes, 1500); }
+      });
     });
     $('atualizarBotoes').addEventListener('click', function () {
       status('statusToken', 'Buscando os botões…');
       buscarBotoes(function (ok, msg) { status('statusToken', msg, ok ? 'ok' : 'erro'); });
     });
-    $('salvarCidade').addEventListener('click', buscarCidade);
+    $('formCidade').addEventListener('submit', function (e) {
+      semEnviar(e);
+      if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
+      buscarCidade();
+    });
 
-    $('adicionarLink').addEventListener('click', function () {
+    $('formLink').addEventListener('submit', function (e) {
+      semEnviar(e);
       var nome = $('campoLinkNome').value.replace(/^\s+|\s+$/g, '');
       var url = $('campoLinkUrl').value.replace(/\s+/g, '');
       if (!nome) { status('statusLink', 'Dê um nome ao botão.', 'erro'); return; }
@@ -653,6 +713,11 @@
 
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) { atualizarRelogio(); atualizarClima(); }
+    });
+
+    // iOS 12: depois que o teclado fecha, a tela às vezes fica deslocada e o toque cai no lugar errado.
+    document.addEventListener('focusout', function () {
+      setTimeout(function () { window.scrollTo(0, window.pageYOffset || 0); }, 60);
     });
   }
 
