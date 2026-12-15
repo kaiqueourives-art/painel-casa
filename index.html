@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Casa">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icone.png">
+<title>Casa</title>
+<!--
+  Painel da casa para iPad antigo (iOS 12).
+  JavaScript em ES5 de propósito: o Safari do iOS 12 não roda recursos novos.
+  Nenhuma chave fica neste arquivo: a chave do Voice Monkey é colada no próprio
+  iPad e fica guardada só nele (localStorage).
+-->
+<style>
+  :root {
+    --fundo: #0f1115;
+    --cartao: #1a1d24;
+    --cartao2: #242833;
+    --linha: #2c313c;
+    --texto: #f2f2ef;
+    --suave: #9aa0aa;
+    --luz: #f5b544;
+    --ar: #5bb8f0;
+    --tomada: #8bd17c;
+    --tv: #b39af2;
+    --cena: #f0906e;
+    --ok: #5fd38a;
+    --erro: #f0706a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #0f1115; background: var(--fundo);
+    color: #f2f2ef; color: var(--texto);
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100vh;
+    padding: 24px 28px 48px;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+  body.tela-cheia { padding-top: 40px; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
+  button { font-family: inherit; cursor: pointer; -webkit-appearance: none; touch-action: manipulation; }
+  svg { display: block; }
+
+  /* Topo: relógio, clima e ajustes */
+  .topo { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between; -webkit-box-align: start; -webkit-align-items: flex-start; align-items: flex-start; margin-bottom: 30px; }
+  #hora { font-size: 88px; font-weight: 200; letter-spacing: -2px; line-height: 1; }
+  #data { font-size: 20px; color: var(--suave); margin-top: 8px; }
+  .lado { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: start; -webkit-align-items: flex-start; align-items: flex-start; }
+  .clima { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; margin-right: 22px; margin-top: 6px; }
+  .clima-icone { color: var(--luz); margin-right: 12px; }
+  .clima-icone svg { width: 54px; height: 54px; }
+  .clima-temp { font-size: 42px; font-weight: 300; line-height: 1; }
+  .clima-desc { font-size: 17px; margin-top: 4px; }
+  .clima-extra { font-size: 14px; color: var(--suave); margin-top: 3px; }
+  .redondo { width: 54px; height: 54px; border-radius: 27px; border: 0; background: var(--cartao); color: var(--suave); }
+  .redondo svg { width: 26px; height: 26px; margin: 0 auto; }
+  .redondo:active { background: var(--cartao2); }
+
+  /* Botões */
+  .secao { margin-bottom: 28px; }
+  .secao h2 { font-size: 14px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); margin: 0 0 12px 4px; }
+  /* 148px: 4 colunas com o iPad em pé e 6 deitado, então "liga" e "desliga" ficam lado a lado */
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); grid-gap: 14px; }
+  .botao {
+    position: relative; display: block; width: 100%; min-height: 132px;
+    padding: 16px; text-align: left; color: var(--texto);
+    background: var(--cartao); border: 2px solid transparent; border-radius: 20px;
+    -webkit-transition: -webkit-transform .12s, border-color .2s, background-color .2s;
+    transition: transform .12s, border-color .2s, background-color .2s;
+  }
+  .botao:active { -webkit-transform: scale(.96); transform: scale(.96); background: var(--cartao2); }
+  .icone {
+    display: -webkit-box; display: -webkit-flex; display: flex;
+    -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+    width: 48px; height: 48px; border-radius: 24px;
+  }
+  .icone svg { width: 26px; height: 26px; }
+  .icone b { font-size: 18px; font-weight: 700; }
+  .nome { display: block; font-size: 18px; font-weight: 600; line-height: 1.25; margin-top: 16px; }
+  .estado { position: absolute; top: 18px; right: 16px; font-size: 13px; font-weight: 700; }
+  .botao.enviando { opacity: .65; }
+  .botao.ok { border-color: var(--ok); }
+  .botao.ok .estado { color: var(--ok); }
+  .botao.erro { border-color: var(--erro); }
+  .botao.erro .estado { color: var(--erro); }
+
+  .tipo-luz .icone { background: rgba(245,181,68,.16); color: var(--luz); }
+  .tipo-ar .icone { background: rgba(91,184,240,.16); color: var(--ar); }
+  .tipo-tomada .icone { background: rgba(139,209,124,.16); color: var(--tomada); }
+  .tipo-tv .icone { background: rgba(179,154,242,.16); color: var(--tv); }
+  .tipo-cena .icone { background: rgba(240,144,110,.16); color: var(--cena); }
+  .botao.desligar .icone { background: rgba(255,255,255,.06); color: var(--suave); }
+  .botao.desligar .nome { color: #c9cdd4; }
+
+  /* Estado vazio e dica */
+  .vazio { display: none; max-width: 520px; margin: 60px auto 0; text-align: center; background: var(--cartao); border-radius: 22px; padding: 36px 30px; }
+  .vazio h2 { font-size: 24px; font-weight: 600; margin-bottom: 10px; }
+  .vazio p { font-size: 17px; color: var(--suave); line-height: 1.45; margin-bottom: 22px; }
+  .dica-tela { display: none; position: relative; background: #1f2a36; border-radius: 14px; padding: 14px 48px 14px 18px; margin-bottom: 22px; font-size: 16px; line-height: 1.4; }
+  .dica-tela button { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border: 0; border-radius: 17px; background: transparent; color: var(--suave); font-size: 22px; }
+
+  /* Aviso que aparece embaixo */
+  .aviso {
+    position: fixed; left: 50%; bottom: 28px; max-width: 90%;
+    -webkit-transform: translateX(-50%); transform: translateX(-50%);
+    background: #2a2e38; color: var(--texto); padding: 14px 22px; border-radius: 14px;
+    font-size: 17px; line-height: 1.35; opacity: 0; pointer-events: none;
+    -webkit-transition: opacity .25s; transition: opacity .25s;
+  }
+  .aviso.visivel { opacity: 1; }
+  .aviso.erro { background: #4a2326; }
+
+  /* Ajustes */
+  .ajustes { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.65); overflow-y: scroll; -webkit-overflow-scrolling: touch; z-index: 10; }
+  .ajustes.aberto { display: block; }
+  .folha { max-width: 640px; margin: 40px auto 60px; background: #171a20; border-radius: 22px; padding: 24px 26px 10px; }
+  .folha-topo { position: relative; margin-bottom: 8px; }
+  .folha-topo h1 { font-size: 28px; font-weight: 700; }
+  .folha-topo button { position: absolute; top: -2px; right: 0; }
+  .bloco { border-top: 1px solid var(--linha); padding: 20px 0; }
+  .bloco:first-of-type { border-top: 0; }
+  .bloco h3 { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
+  .bloco p.dica { font-size: 15px; color: var(--suave); line-height: 1.45; margin-bottom: 12px; }
+  .bloco input {
+    display: block; width: 100%; font-size: 17px; padding: 13px 14px; margin-bottom: 10px;
+    color: var(--texto); background: #0f1115; border: 1px solid var(--linha); border-radius: 12px;
+    -webkit-appearance: none; font-family: inherit;
+  }
+  .bloco input:focus { outline: none; border-color: var(--ar); }
+  .acoes button { margin: 0 8px 8px 0; }
+  .primario, .secundario, .texto {
+    font-size: 17px; font-weight: 600; padding: 12px 18px; border-radius: 12px; border: 0;
+  }
+  .primario { background: #f2f2ef; color: #111; }
+  .secundario { background: var(--cartao2); color: var(--texto); }
+  .texto { background: transparent; color: var(--ar); padding: 8px 4px; }
+  .primario:active, .secundario:active { opacity: .7; }
+  .status { font-size: 15px; line-height: 1.4; min-height: 21px; }
+  .status.ok { color: var(--ok); }
+  .status.erro { color: var(--erro); }
+  .lista { list-style: none; margin-top: 6px; }
+  .lista li { position: relative; padding: 12px 90px 12px 0; border-bottom: 1px solid var(--linha); font-size: 16px; }
+  .lista li small { display: block; color: var(--suave); font-size: 13px; margin-top: 2px; word-break: break-all; }
+  .lista li button { position: absolute; right: 0; top: 10px; font-size: 15px; padding: 8px 12px; border-radius: 10px; border: 0; background: #3a2326; color: var(--erro); }
+
+  @media (max-width: 700px) {
+    body { padding-left: 18px; padding-right: 18px; }
+    #hora { font-size: 64px; }
+    .clima-desc, .clima-extra { display: none; }
+    .grade { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<div class="dica-tela" id="dicaTela">
+  <b>Para usar em tela cheia:</b> toque em Compartilhar (o quadrado com a seta) e escolha
+  <b>Adicionar à Tela de Início</b>. Depois abra o painel pelo ícone novo e faça os ajustes por lá.
+  <button type="button" id="fecharDica" aria-label="Fechar">×</button>
+</div>
+
+<header class="topo">
+  <div>
+    <div id="hora">--:--</div>
+    <div id="data"></div>
+  </div>
+  <div class="lado">
+    <div class="clima" id="clima"></div>
+    <button type="button" class="redondo" id="abrirAjustes" aria-label="Ajustes"></button>
+  </div>
+</header>
+
+<main id="painel"></main>
+
+<div class="vazio" id="vazio">
+  <h2>Nenhum botão ainda</h2>
+  <p>Abra os ajustes e cole a chave do Voice Monkey. Os botões que você criou por lá aparecem aqui sozinhos.</p>
+  <button type="button" class="primario" id="abrirAjustes2">Abrir ajustes</button>
+</div>
+
+<div class="aviso" id="aviso"></div>
+
+<div class="ajustes" id="ajustes">
+  <div class="folha">
+    <div class="folha-topo">
+      <h1>Ajustes</h1>
+      <button type="button" class="texto" id="fecharAjustes">Fechar</button>
+    </div>
+
+    <section class="bloco">
+      <h3>Voice Monkey</h3>
+      <p class="dica">Cole a chave (token) que aparece em <b>API Tokens</b> no site do Voice Monkey. Os botões aparecem com os nomes que você deu por lá. Para testar sem chave, escreva <b>demo</b>.</p>
+      <input id="campoToken" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Cole a chave aqui">
+      <div class="acoes">
+        <button type="button" class="primario" id="salvarToken">Salvar e buscar botões</button>
+        <button type="button" class="secundario" id="atualizarBotoes">Atualizar botões</button>
+      </div>
+      <p class="status" id="statusToken"></p>
+      <p class="dica" id="uso"></p>
+    </section>
+
+    <section class="bloco">
+      <h3>Clima</h3>
+      <p class="dica">Cidade para mostrar a temperatura no topo.</p>
+      <input id="campoCidade" type="text" autocomplete="off" placeholder="Nome da cidade">
+      <div class="acoes"><button type="button" class="secundario" id="salvarCidade">Buscar cidade</button></div>
+      <p class="status" id="statusCidade"></p>
+    </section>
+
+    <section class="bloco">
+      <h3>Outros botões (por link)</h3>
+      <p class="dica">Opcional. Para botões que funcionam abrindo um link, como os do Virtual Smart Home. O nome decide o ícone: use palavras como luz, ar, tomada, liga, desliga.</p>
+      <input id="campoLinkNome" type="text" autocomplete="off" placeholder="Nome do botão (ex.: Luz varanda liga)">
+      <input id="campoLinkUrl" type="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Cole o link aqui">
+      <div class="acoes"><button type="button" class="secundario" id="adicionarLink">Adicionar botão</button></div>
+      <p class="status" id="statusLink"></p>
+      <ul class="lista" id="listaLinks"></ul>
+    </section>
+
+    <section class="bloco">
+      <div class="acoes"><button type="button" class="secundario" id="recarregar">Recarregar o painel</button></div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var API = 'https://api-v3.voicemonkey.io';
+  var PREFIXO = 'casa.';
+  var carregadoEm = new Date().getTime();
+
+  /* ---------- Ícones (SVG simples, traço) ---------- */
+  function svg(miolo) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + miolo + '</svg>';
+  }
+  var ICONES = {
+    luz: svg('<path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V17h5v-1.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/><path d="M9.5 20h5"/><path d="M10.5 22.5h3"/>'),
+    ar: svg('<path d="M12 2v20"/><path d="M3.5 7l17 10"/><path d="M20.5 7l-17 10"/><path d="M9 3.5l3 2.5 3-2.5"/><path d="M9 20.5l3-2.5 3 2.5"/>'),
+    tomada: svg('<path d="M9 2.5V7"/><path d="M15 2.5V7"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4.5"/>'),
+    tv: svg('<rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17.5V21"/>'),
+    cena: svg('<path d="M11 3l1.9 4.6L17.5 9.5l-4.6 1.9L11 16l-1.9-4.6L4.5 9.5l4.6-1.9z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'),
+    ajustes: svg('<path d="M4 6h9"/><path d="M17 6h3"/><path d="M4 12h3"/><path d="M11 12h9"/><path d="M4 18h11"/><path d="M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'),
+    sol: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2"/><path d="M12 19.5v2"/><path d="M5.3 5.3l1.4 1.4"/><path d="M17.3 17.3l1.4 1.4"/><path d="M2.5 12h2"/><path d="M19.5 12h2"/><path d="M5.3 18.7l1.4-1.4"/><path d="M17.3 6.7l1.4-1.4"/>'),
+    lua: svg('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+    nuvemSol: svg('<path d="M8 2.5V4"/><path d="M3.2 7.5h1.5"/><path d="M4.6 4l1 1"/><path d="M11.4 4l-1 1"/><path d="M5.3 10.4A3.2 3.2 0 0 1 11 7.6"/><path d="M9 20h9a3.5 3.5 0 0 0 .3-7A5 5 0 0 0 8.6 12.6 3.7 3.7 0 0 0 9 20z"/>'),
+    nuvem: svg('<path d="M7 18.5h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 10a4.3 4.3 0 0 0 1 8.5z"/>'),
+    chuva: svg('<path d="M7 14.5h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 6a4.3 4.3 0 0 0 1 8.5z"/><path d="M8.5 17.5l-1 3"/><path d="M12.5 17.5l-1 3"/><path d="M16.5 17.5l-1 3"/>'),
+    raio: svg('<path d="M7 14h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 5.5a4.3 4.3 0 0 0 1 8.5z"/><path d="M12.5 14l-2 4h3l-2 4"/>')
+  };
+
+  /* ---------- Utilidades ---------- */
+  function $(id) { return document.getElementById(id); }
+  function ler(nome, padrao) {
+    try {
+      var v = window.localStorage.getItem(PREFIXO + nome);
+      return v === null ? padrao : JSON.parse(v);
+    } catch (e) { return padrao; }
+  }
+  function gravar(nome, valor) {
+    try { window.localStorage.setItem(PREFIXO + nome, JSON.stringify(valor)); } catch (e) {}
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function semAcento(s) {
+    s = String(s || '').toLowerCase();
+    if (s.normalize) { s = s.normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+    return s;
+  }
+  function dois(n) { return (n < 10 ? '0' : '') + n; }
+  function agora() { return new Date().getTime(); }
+
+  function pedir(url, cb) {
+    var x = new XMLHttpRequest();
+    var terminou = false;
+    function fim(st, txt) {
+      if (terminou) { return; }
+      terminou = true;
+      var corpo = null;
+      try { corpo = JSON.parse(txt); } catch (e) {}
+      cb(st, corpo, txt || '');
+    }
+    x.open('GET', url, true);
+    x.timeout = 15000;
+    x.onreadystatechange = function () { if (x.readyState === 4) { fim(x.status, x.responseText); } };
+    x.ontimeout = function () { fim(0, 'timeout'); };
+    x.onerror = function () { fim(0, 'erro'); };
+    x.send();
+  }
+
+  var tempoAviso = null;
+  function aviso(texto, tipo) {
+    var el = $('aviso');
+    el.textContent = texto;
+    el.className = 'aviso visivel' + (tipo === 'erro' ? ' erro' : '');
+    clearTimeout(tempoAviso);
+    tempoAviso = setTimeout(function () { el.className = 'aviso' + (tipo === 'erro' ? ' erro' : ''); }, 5000);
+  }
+
+  function status(id, texto, tipo) {
+    var el = $(id);
+    el.textContent = texto || '';
+    el.className = 'status' + (tipo ? ' ' + tipo : '');
+  }
+
+  /* ---------- Relógio ---------- */
+  var DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function atualizarRelogio() {
+    var d = new Date();
+    $('hora').textContent = dois(d.getHours()) + ':' + dois(d.getMinutes());
+    $('data').textContent = DIAS[d.getDay()] + ', ' + d.getDate() + ' de ' + MESES[d.getMonth()];
+  }
+
+  /* ---------- Clima (Open-Meteo, grátis e sem chave) ---------- */
+  function descreverTempo(c) {
+    if (c === 0) { return ['Céu limpo', 'sol']; }
+    if (c === 1) { return ['Quase limpo', 'sol']; }
+    if (c === 2) { return ['Poucas nuvens', 'nuvemSol']; }
+    if (c === 3) { return ['Nublado', 'nuvem']; }
+    if (c === 45 || c === 48) { return ['Neblina', 'nuvem']; }
+    if (c >= 51 && c <= 57) { return ['Garoa', 'chuva']; }
+    if (c === 61 || c === 66) { return ['Chuva fraca', 'chuva']; }
+    if (c === 63) { return ['Chuva', 'chuva']; }
+    if (c === 65 || c === 67) { return ['Chuva forte', 'chuva']; }
+    if (c >= 80 && c <= 82) { return ['Pancadas de chuva', 'chuva']; }
+    if (c >= 95) { return ['Trovoadas', 'raio']; }
+    return ['', 'nuvem'];
+  }
+  function atualizarClima() {
+    var cid = ler('cidade', null);
+    var el = $('clima');
+    if (!cid) { el.innerHTML = ''; return; }
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + cid.lat + '&longitude=' + cid.lon +
+      '&current=temperature_2m,weather_code,is_day' +
+      '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=auto&forecast_days=1';
+    pedir(url, function (st, j) {
+      if (st !== 200 || !j || !j.current || !j.daily) { return; }
+      var info = descreverTempo(j.current.weather_code);
+      var icone = info[1];
+      if (icone === 'sol' && j.current.is_day === 0) { icone = 'lua'; }
+      var min = Math.round(j.daily.temperature_2m_min[0]);
+      var max = Math.round(j.daily.temperature_2m_max[0]);
+      var chuva = j.daily.precipitation_probability_max ? j.daily.precipitation_probability_max[0] : null;
+      el.innerHTML =
+        '<div class="clima-icone">' + ICONES[icone] + '</div>' +
+        '<div><div class="clima-temp">' + Math.round(j.current.temperature_2m) + '°</div>' +
+        '<div class="clima-desc">' + esc(info[0]) + '</div>' +
+        '<div class="clima-extra">' + esc(cid.nome) + ' · ' + min + '° / ' + max + '°' +
+        (chuva !== null && chuva !== undefined ? ' · chuva ' + chuva + '%' : '') + '</div></div>';
+    });
+  }
+  function buscarCidade() {
+    var nome = $('campoCidade').value.replace(/^\s+|\s+$/g, '');
+    if (!nome) { status('statusCidade', 'Escreva o nome da cidade.', 'erro'); return; }
+    status('statusCidade', 'Procurando…');
+    pedir('https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&format=json&name=' + encodeURIComponent(nome), function (st, j) {
+      if (st !== 200 || !j || !j.results || !j.results.length) {
+        status('statusCidade', st === 0 ? 'Sem internet. Tente de novo.' : 'Não achei essa cidade. Confira o nome.', 'erro');
+        return;
+      }
+      var r = j.results[0];
+      gravar('cidade', { nome: r.name, lat: r.latitude, lon: r.longitude });
+      status('statusCidade', 'Pronto: ' + r.name + (r.admin1 ? ', ' + r.admin1 : '') + '.', 'ok');
+      $('campoCidade').value = r.name;
+      atualizarClima();
+    });
+  }
+
+  /* ---------- Botões ---------- */
+  var TIPOS = [
+    { id: 'luz', titulo: 'Luzes' },
+    { id: 'ar', titulo: 'Ar condicionado' },
+    { id: 'tomada', titulo: 'Tomadas' },
+    { id: 'tv', titulo: 'TV' },
+    { id: 'cena', titulo: 'Cenas' }
+  ];
+  var DEMO = [
+    { id: 'demo-1', name: 'Luz sala liga' }, { id: 'demo-2', name: 'Luz sala desliga' },
+    { id: 'demo-3', name: 'Luz quarto liga' }, { id: 'demo-4', name: 'Luz quarto desliga' },
+    { id: 'demo-5', name: 'Ar liga' }, { id: 'demo-6', name: 'Ar desliga' },
+    { id: 'demo-7', name: 'Ar 23 graus' }, { id: 'demo-8', name: 'Tomada cafeteira liga' },
+    { id: 'demo-9', name: 'Tomada cafeteira desliga' }, { id: 'demo-10', name: 'Boa noite' },
+    { id: 'demo-11', name: 'Cheguei em casa' }
+  ];
+
+  var ORDEM_ACAO = { on: 0, '': 1, off: 2 };
+
+  function classificar(nome) {
+    var n = ' ' + semAcento(nome).replace(/[^a-z0-9]+/g, ' ') + ' ';
+    var tipo = 'cena';
+    if (/ (luz|luzes|lampada|lampadas|abajur|lustre|led|fita|spot|arandela|iluminacao) /.test(n)) { tipo = 'luz'; }
+    else if (/ (ar|ac|split|climatizador|condicionado) /.test(n)) { tipo = 'ar'; }
+    else if (/ (tomada|tomadas|plug) /.test(n)) { tipo = 'tomada'; }
+    else if (/ (tv|televisao|televisor) /.test(n)) { tipo = 'tv'; }
+    var acao = '';
+    if (/ (desliga|desligar|desligado|apaga|apagar|off) /.test(n)) { acao = 'off'; }
+    else if (/ (liga|ligar|ligado|acende|acender|on) /.test(n)) { acao = 'on'; }
+    var graus = '';
+    if (tipo === 'ar') {
+      var m = n.match(/ (1[6-9]|2[0-9]|30) /);
+      if (m) { graus = m[1]; }
+    }
+    return { tipo: tipo, acao: acao, graus: graus };
+  }
+
+  function todosOsBotoes() {
+    var itens = [];
+    var lista = ler('dispositivos', []);
+    var i;
+    for (i = 0; i < lista.length; i++) { itens.push({ origem: 'vm', id: lista[i].id, nome: lista[i].name }); }
+    var links = ler('links', []);
+    for (i = 0; i < links.length; i++) { itens.push({ origem: 'link', url: links[i].url, nome: links[i].nome }); }
+    return itens;
+  }
+
+  function montarBotoes() {
+    var itens = todosOsBotoes();
+    var painel = $('painel');
+    painel.innerHTML = '';
+    $('vazio').style.display = itens.length ? 'none' : 'block';
+    if (!itens.length) { return; }
+    itens.forEach(function (it) {
+      var c = classificar(it.nome);
+      it.tipo = c.tipo; it.acao = c.acao; it.graus = c.graus;
+      it.base = ' ' + semAcento(it.nome).replace(/[^a-z0-9]+/g, ' ') + ' ';
+      it.base = it.base.replace(/ (desliga|desligar|desligado|apaga|apagar|off|liga|ligar|ligado|acende|acender|on)(?= )/g, '').replace(/^\s+|\s+$/g, '');
+    });
+    TIPOS.forEach(function (t) {
+      var doTipo = itens.filter(function (it) { return it.tipo === t.id; });
+      if (!doTipo.length) { return; }
+      // Mesmo aparelho fica junto: primeiro "liga", depois "desliga".
+      doTipo.sort(function (a, b) {
+        var r;
+        try { r = a.base.localeCompare(b.base, 'pt-BR', { numeric: true }); }
+        catch (e) { r = a.base < b.base ? -1 : (a.base > b.base ? 1 : 0); }
+        return r !== 0 ? r : ORDEM_ACAO[a.acao] - ORDEM_ACAO[b.acao];
+      });
+      var secao = document.createElement('section');
+      secao.className = 'secao';
+      secao.innerHTML = '<h2>' + t.titulo + '</h2>';
+      var grade = document.createElement('div');
+      grade.className = 'grade';
+      doTipo.forEach(function (it) { grade.appendChild(criarBotao(it)); });
+      secao.appendChild(grade);
+      painel.appendChild(secao);
+    });
+  }
+
+  function criarBotao(it) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'botao tipo-' + it.tipo + (it.acao === 'off' ? ' desligar' : '');
+    var icone = (it.tipo === 'ar' && it.graus) ? '<b>' + it.graus + '°</b>' : ICONES[it.tipo];
+    b.innerHTML = '<span class="icone">' + icone + '</span>' +
+      '<span class="nome">' + esc(it.nome) + '</span>' +
+      '<span class="estado"></span>';
+    b.addEventListener('click', function () { acionar(it, b); });
+    return b;
+  }
+
+  function marcar(b, classe, texto) {
+    b.className = b.className.replace(/ (enviando|ok|erro)/g, '') + (classe ? ' ' + classe : '');
+    b.querySelector('.estado').textContent = texto || '';
+  }
+
+  function explicarErro(st, txt) {
+    txt = String(txt || '');
+    if (st === 0) { return 'Sem internet. Confira o Wi-Fi do iPad.'; }
+    if (st === 401) { return 'A chave do Voice Monkey não funcionou. Confira nos Ajustes.'; }
+    if (st === 404) { return 'Esse botão não existe mais no Voice Monkey. Toque em Atualizar botões, nos Ajustes.'; }
+    if (st === 429 && txt.indexOf('MONTHLY') >= 0) { return 'Acabaram os toques do mês no Voice Monkey.'; }
+    if (st === 429) { return 'Muitos toques seguidos. Espere um minuto e tente de novo.'; }
+    if (st >= 500) { return 'A Alexa não respondeu. Tente de novo.'; }
+    return 'Não deu certo (erro ' + st + '). Tente de novo.';
+  }
+
+  function mesAtual() { var d = new Date(); return d.getFullYear() + '-' + dois(d.getMonth() + 1); }
+  function contarUso() {
+    var u = ler('uso', { mes: '', n: 0 });
+    if (u.mes !== mesAtual()) { u = { mes: mesAtual(), n: 0 }; }
+    u.n += 1;
+    gravar('uso', u);
+  }
+  function usoDoMes() {
+    var u = ler('uso', { mes: '', n: 0 });
+    return u.mes === mesAtual() ? u.n : 0;
+  }
+
+  function dispararLink(url, cb) {
+    if (window.fetch) {
+      window.fetch(url, { mode: 'no-cors', cache: 'no-store' }).then(function () { cb(true); }, function () { cb(false); });
+    } else {
+      var img = new Image();
+      img.onload = img.onerror = function () { cb(true); };
+      img.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_=' + agora();
+    }
+  }
+
+  function acionar(it, b) {
+    if (b.getAttribute('data-ocupado') === '1') { return; }
+    b.setAttribute('data-ocupado', '1');
+    marcar(b, 'enviando', 'Enviando…');
+    function fim(ok, msg) {
+      marcar(b, ok ? 'ok' : 'erro', ok ? 'Feito ✓' : 'Falhou');
+      if (!ok) { aviso(msg, 'erro'); }
+      setTimeout(function () { marcar(b, '', ''); b.removeAttribute('data-ocupado'); }, ok ? 1800 : 3000);
+    }
+    if (it.origem === 'vm') {
+      var token = ler('token', '');
+      if (token === 'demo') { setTimeout(function () { fim(true); }, 600); return; }
+      var url = API + '/trigger?token=' + encodeURIComponent(token) + '&device=' + encodeURIComponent(it.id);
+      pedir(url, function (st, j, txt) {
+        if (st === 200 && !(j && j.success === false)) { contarUso(); fim(true); return; }
+        fim(false, explicarErro(st, txt));
+      });
+    } else {
+      dispararLink(it.url, function (ok) { fim(ok, 'Não consegui abrir o link. Confira a internet.'); });
+    }
+  }
+
+  /* ---------- Buscar os botões no Voice Monkey ---------- */
+  function buscarBotoes(cb) {
+    var token = ler('token', '');
+    if (!token) { if (cb) { cb(false, 'Cole a chave primeiro.'); } return; }
+    if (token === 'demo') {
+      gravar('dispositivos', DEMO);
+      gravar('atualizadoEm', agora());
+      montarBotoes();
+      if (cb) { cb(true, 'Modo de teste: ' + DEMO.length + ' botões de exemplo (não acionam nada).'); }
+      return;
+    }
+    pedir(API + '/devices?token=' + encodeURIComponent(token), function (st, j, txt) {
+      if (st === 200 && j && j.data) {
+        var lista = [];
+        for (var i = 0; i < j.data.length; i++) {
+          var d = j.data[i];
+          if (d && d.id && (d.capability || 'routines') === 'routines') { lista.push({ id: d.id, name: d.name || d.id }); }
+        }
+        gravar('dispositivos', lista);
+        gravar('atualizadoEm', agora());
+        montarBotoes();
+        if (cb) {
+          cb(true, lista.length === 0 ? 'A chave funciona, mas ainda não há botões criados no Voice Monkey.' :
+            (lista.length === 1 ? '1 botão encontrado.' : lista.length + ' botões encontrados.'));
+        }
+      } else if (cb) {
+        cb(false, explicarErro(st, txt));
+      }
+    });
+  }
+
+  /* ---------- Ajustes ---------- */
+  function mostrarUso() {
+    var token = ler('token', '');
+    $('uso').textContent = token && token !== 'demo'
+      ? 'Toques enviados este mês por este iPad: ' + usoDoMes() + '. O plano grátis do Voice Monkey permite 200 por mês.'
+      : '';
+  }
+  function montarListaLinks() {
+    var links = ler('links', []);
+    var ul = $('listaLinks');
+    ul.innerHTML = '';
+    links.forEach(function (l, i) {
+      var li = document.createElement('li');
+      li.innerHTML = esc(l.nome) + '<small>' + esc(l.url) + '</small>';
+      var rm = document.createElement('button');
+      rm.type = 'button';
+      rm.textContent = 'Remover';
+      rm.addEventListener('click', function () {
+        var atual = ler('links', []);
+        atual.splice(i, 1);
+        gravar('links', atual);
+        montarListaLinks();
+        montarBotoes();
+      });
+      li.appendChild(rm);
+      ul.appendChild(li);
+    });
+  }
+  function abrirAjustes() {
+    $('campoToken').value = ler('token', '');
+    var cid = ler('cidade', null);
+    $('campoCidade').value = cid ? cid.nome : '';
+    status('statusToken', '');
+    status('statusCidade', '');
+    status('statusLink', '');
+    mostrarUso();
+    montarListaLinks();
+    $('ajustes').className = 'ajustes aberto';
+  }
+  function fecharAjustes() {
+    if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
+    $('ajustes').className = 'ajustes';
+  }
+
+  function ligarEventos() {
+    $('abrirAjustes').innerHTML = ICONES.ajustes;
+    $('abrirAjustes').addEventListener('click', abrirAjustes);
+    $('abrirAjustes2').addEventListener('click', abrirAjustes);
+    $('fecharAjustes').addEventListener('click', fecharAjustes);
+    $('ajustes').addEventListener('click', function (e) { if (e.target === $('ajustes')) { fecharAjustes(); } });
+
+    $('salvarToken').addEventListener('click', function () {
+      var token = $('campoToken').value.replace(/\s+/g, '');
+      if (!token) { status('statusToken', 'Cole a chave primeiro.', 'erro'); return; }
+      gravar('token', token);
+      status('statusToken', 'Buscando os botões…');
+      buscarBotoes(function (ok, msg) { status('statusToken', msg, ok ? 'ok' : 'erro'); mostrarUso(); });
+    });
+    $('atualizarBotoes').addEventListener('click', function () {
+      status('statusToken', 'Buscando os botões…');
+      buscarBotoes(function (ok, msg) { status('statusToken', msg, ok ? 'ok' : 'erro'); });
+    });
+    $('salvarCidade').addEventListener('click', buscarCidade);
+
+    $('adicionarLink').addEventListener('click', function () {
+      var nome = $('campoLinkNome').value.replace(/^\s+|\s+$/g, '');
+      var url = $('campoLinkUrl').value.replace(/\s+/g, '');
+      if (!nome) { status('statusLink', 'Dê um nome ao botão.', 'erro'); return; }
+      if (!/^https?:\/\//i.test(url)) { status('statusLink', 'O link precisa começar com https://', 'erro'); return; }
+      var links = ler('links', []);
+      links.push({ nome: nome, url: url });
+      gravar('links', links);
+      $('campoLinkNome').value = '';
+      $('campoLinkUrl').value = '';
+      status('statusLink', 'Botão adicionado.', 'ok');
+      montarListaLinks();
+      montarBotoes();
+    });
+
+    $('recarregar').addEventListener('click', function () { window.location.reload(); });
+
+    $('fecharDica').addEventListener('click', function () {
+      $('dicaTela').style.display = 'none';
+      gravar('dicaFechada', true);
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { atualizarRelogio(); atualizarClima(); }
+    });
+  }
+
+  /* ---------- Início ---------- */
+  function iniciar() {
+    var ehIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    if (window.navigator.standalone === true) {
+      document.body.className += ' tela-cheia';
+    } else if (ehIOS && !ler('dicaFechada', false)) {
+      $('dicaTela').style.display = 'block';
+    }
+
+    ligarEventos();
+    atualizarRelogio();
+    montarBotoes();
+    atualizarClima();
+
+    // Atualiza a lista de botões sozinho se faz mais de 12 horas (não gasta toques).
+    if (ler('token', '') && agora() - ler('atualizadoEm', 0) > 12 * 3600 * 1000) { buscarBotoes(); }
+
+    setInterval(atualizarRelogio, 1000);
+    setInterval(atualizarClima, 15 * 60 * 1000);
+    // Recarrega de madrugada para o iPad antigo não ficar lento com o tempo.
+    setInterval(function () {
+      if (new Date().getHours() === 4 && agora() - carregadoEm > 3 * 3600 * 1000) { window.location.reload(); }
+    }, 10 * 60 * 1000);
+  }
+
+  iniciar();
+})();
+</script>
+</body>
+</html>
